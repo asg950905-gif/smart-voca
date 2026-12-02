@@ -87,10 +87,27 @@ def create_app(data_dir=None) -> Flask:
     app.reports = ReportGenerator(db)
     app.settings = SettingsManager(db)
 
-    # 관리자 계정이 없으면 환경변수로 지정된 계정을 생성 (기본 비밀번호는 코드에 두지 않는다)
-    admin_user, admin_pw = os.environ.get('ADMIN_USERNAME'), os.environ.get('ADMIN_PASSWORD')
-    if admin_user and admin_pw:
-        app.auth.ensure_admin(admin_user, admin_pw)
+    # 관리자 계정이 없으면 환경변수 또는 기본값으로 생성
+    # (배포 환경에서 환경변수 미설정 시에도 기본 관리자 계정이 항상 있도록 보장)
+    admin_user = os.environ.get('ADMIN_USERNAME', 'admin')
+    admin_pw = os.environ.get('ADMIN_PASSWORD', 'admin1234')
+    app.auth.ensure_admin(admin_user, admin_pw)
+
+    # 단어가 없으면 토익 단어 CSV 자동 로드 (배포 후 처음 실행 시)
+    if db.scalar("SELECT COUNT(*) FROM words") == 0:
+        import csv
+        toeic_csv = PROJECT_ROOT / 'ai-agent' / 'scripts' / 'words_toeic.csv'
+        if toeic_csv.exists():
+            try:
+                with open(toeic_csv, encoding='utf-8-sig', newline='') as fp:
+                    rows = list(csv.DictReader(fp))
+                for row in rows:
+                    app.words.add_word(row['english'], row['korean'], row.get('part_of_speech', ''), row.get('example', ''))
+                import logging
+                logging.getLogger(__name__).info(f"토익 단어 {len(rows)}개 로드 완료")
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"토익 단어 로드 실패: {e}")
 
     app.register_blueprint(auth_routes.bp)
     app.register_blueprint(user_routes.bp)
