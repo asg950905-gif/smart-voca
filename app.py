@@ -96,7 +96,7 @@ def create_app(data_dir=None) -> Flask:
     # 단어가 없으면 토익 단어 CSV 자동 로드 (배포 후 처음 실행 시)
     if db.scalar("SELECT COUNT(*) FROM words") == 0:
         import csv
-        toeic_csv = PROJECT_ROOT / 'ai-agent' / 'scripts' / 'words_toeic.csv'
+        toeic_csv = PROJECT_ROOT / 'src' / 'data' / 'words_toeic.csv'
         if toeic_csv.exists():
             try:
                 with open(toeic_csv, encoding='utf-8-sig', newline='') as fp:
